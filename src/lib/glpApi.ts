@@ -15,6 +15,7 @@ function fromDb(row: any): GlpRecord {
     createdAt: row.created_at,
     recebido: row.recebido ?? false,
     movimentado: row.movimentado ?? false,
+    userId: row.user_id ?? undefined,
   }
 }
 
@@ -35,6 +36,7 @@ export async function insertGlpSolicitacao(data: {
   etapaServico: string
   obra: string
   observacao: string
+  userId: string
 }): Promise<GlpRecord> {
   const { data: row, error } = await supabase
     .from("glp_solicitacoes")
@@ -46,6 +48,7 @@ export async function insertGlpSolicitacao(data: {
       etapa_servico: data.etapaServico,
       obra: data.obra,
       observacao: data.observacao,
+      user_id: data.userId,
     })
     .select()
     .single()
