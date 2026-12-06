@@ -1,3 +1,15 @@
+// ─── Login e níveis de acesso ────────────────────────────────────────────────
+
+export type Nivel = "comum" | "conferente" | "admin"
+
+export interface Perfil {
+  id: string
+  nome: string
+  email: string
+  nivel: Nivel
+  ativo: boolean
+}
+
 export type Condition = "Limpo" | "Sujo"
 export type RecordStatus = "ativo" | "devolvido"
 export type FrotasView = "home" | "saida" | "devolucao-select" | "devolucao-form" | "historico"
@@ -20,6 +32,8 @@ export interface FleetRecord {
   returnObservations?: string
   returnPhotos?: string[]
   status: RecordStatus
+  userId?: string
+  returnUserId?: string
 }
 
 // ─── Solicitação GLP ─────────────────────────────────────────────────────────
@@ -38,4 +52,5 @@ export interface GlpRecord {
   createdAt: string
   recebido: boolean
   movimentado: boolean
+  userId?: string
 }

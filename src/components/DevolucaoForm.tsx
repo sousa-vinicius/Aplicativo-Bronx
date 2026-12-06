@@ -1,30 +1,40 @@
 import { useState } from "react"
-import type { FleetRecord, Condition } from "../types"
+import type { FleetRecord, Condition, Perfil } from "../types"
 import { FUEL_OPTIONS } from "../constants"
 import { nowLocal, fmt } from "../utils"
 import { BackBtn, Field, ConditionPicker, PhotoCapture, CondBadge, FuelPip, inputCls } from "./ui"
 
 export function DevolucaoForm({
   record,
+  perfil,
+  saving,
+  avisoSaida,
   onSubmit,
   onBack,
 }: {
   record: FleetRecord
+  perfil: Perfil
+  saving: boolean
+  avisoSaida: boolean
   onSubmit: (id: string, data: Partial<FleetRecord>) => void
   onBack: () => void
 }) {
-  const [driver, setDriver]       = useState(record.driver)
   const [time, setTime]           = useState(nowLocal)
-  const [condition, setCondition] = useState<Condition>("Limpo")
-  const [fuel, setFuel]           = useState(record.fuelLevel)
+  // Condição e combustível começam em branco para obrigar a pessoa a informar o real.
+  const [condition, setCondition] = useState<Condition | null>(null)
+  const [fuel, setFuel]           = useState<number | null>(null)
+  const [faltando, setFaltando]   = useState(false)
   const [route, setRoute]         = useState(record.route)
   const [obs, setObs]             = useState("")
   const [photos, setPhotos]       = useState<string[]>([])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (saving) return
+    if (!condition || fuel === null) { setFaltando(true); return }
     onSubmit(record.id, {
-      returnDriver: driver,
+      returnDriver: perfil.nome,
+      returnUserId: perfil.id,
       returnTime: time,
       returnCondition: condition,
       returnFuelLevel: fuel,
@@ -72,15 +82,8 @@ export function DevolucaoForm({
 
       <form onSubmit={submit} className="px-5 pb-28 space-y-5">
 
-        <Field label="Nome de quem está devolvendo" required>
-          <input
-            required
-            type="text"
-            value={driver}
-            onChange={(e) => setDriver(e.target.value)}
-            placeholder="Nome completo"
-            className={inputCls}
-          />
+        <Field label="Quem está devolvendo" required>
+          <div className={`${inputCls} bg-slate-50 text-slate-600`}>{perfil.nome}</div>
         </Field>
 
         <Field label="Horário de devolução" required>
@@ -94,17 +97,20 @@ export function DevolucaoForm({
           />
         </Field>
 
-        <Field label="Condição do veículo na devolução">
-          <ConditionPicker value={condition} onChange={setCondition} />
+        <Field label="Condição do veículo na devolução" required>
+          <ConditionPicker value={condition} onChange={(c) => { setCondition(c); setFaltando(false) }} />
+          {faltando && !condition && <p className="text-xs text-red-500 mt-1.5 font-medium">Informe se o veículo voltou limpo ou sujo.</p>}
         </Field>
 
-        <Field label="Nível de combustível na devolução">
+        <Field label="Nível de combustível na devolução" required>
           <select
-            value={fuel}
-            onChange={(e) => setFuel(Number(e.target.value))}
+            required
+            value={fuel ?? ""}
+            onChange={(e) => { setFuel(Number(e.target.value)); setFaltando(false) }}
             className={inputCls}
             style={{ fontFamily: "var(--font-mono)" }}
           >
+            <option value="" disabled>Selecione o nível</option>
             {FUEL_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
@@ -133,11 +139,16 @@ export function DevolucaoForm({
 
         <PhotoCapture label="Fotos da devolução" photos={photos} onChange={setPhotos} />
 
+        {avisoSaida && (
+          <p className="text-xs text-slate-400 text-center">Ao confirmar, você sai do aplicativo automaticamente.</p>
+        )}
+
         <button
           type="submit"
-          className="w-full bg-emerald-500 text-white font-bold py-4 rounded-2xl hover:bg-emerald-400 active:scale-[0.98] transition-all text-sm tracking-widest"
+          disabled={saving}
+          className="w-full bg-emerald-500 text-white font-bold py-4 rounded-2xl hover:bg-emerald-400 active:scale-[0.98] transition-all text-sm tracking-widest disabled:opacity-50"
         >
-          CONFIRMAR DEVOLUÇÃO
+          {saving ? "SALVANDO..." : "CONFIRMAR DEVOLUÇÃO"}
         </button>
       </form>
     </div>

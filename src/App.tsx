@@ -1,9 +1,12 @@
-import { useState, lazy, Suspense } from "react"
+import { useState, useEffect, lazy, Suspense } from "react"
+import { useAuth, permissoes, NIVEL_LABEL } from "./lib/auth"
+import { Login } from "./components/Login"
 
 const Frotas = lazy(() => import("./Frotas"))
 const Glp = lazy(() => import("./Glp"))
+const Usuarios = lazy(() => import("./Usuarios"))
 
-type Sector = "frotas" | "glp"
+type Sector = "frotas" | "glp" | "usuarios"
 
 function IconFrotas() {
   return (
@@ -28,6 +31,25 @@ function IconGlp() {
   )
 }
 
+function IconUsuarios() {
+  return (
+    <svg viewBox="0 0 40 40" fill="none" className="w-full h-full">
+      <circle cx="20" cy="14" r="6" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M8 34c0-6.6 5.4-11 12-11s12 4.4 12 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+const SECTOR_USUARIOS = {
+  id: "usuarios" as Sector,
+  label: "Usuários",
+  sublabel: "Gestão de Acessos",
+  description: "Criar, consultar e excluir logins, redefinir senhas e definir o nível de acesso de cada pessoa.",
+  accent: "text-slate-500",
+  icon: <IconUsuarios />,
+  tag: "ADMIN",
+}
+
 const SECTORS = [
   {
     id: "frotas" as Sector,
@@ -49,15 +71,30 @@ const SECTORS = [
   },
 ]
 
+const Carregando = () => (
+  <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400 text-sm">Carregando...</div>
+)
+
 export default function App() {
+  const { session, perfil, carregando, sair } = useAuth()
   const [active, setActive] = useState<Sector | null>(null)
   const [pressed, setPressed] = useState<Sector | null>(null)
 
-  if (active === "frotas" || active === "glp") {
+  // Ao sair do app, volta para a tela inicial no próximo login.
+  useEffect(() => { if (!session) setActive(null) }, [session])
+
+  if (carregando) return <Carregando />
+  if (!session || !perfil) return <Login />
+
+  const pode = permissoes(perfil.nivel)
+  const sectors = pode.gerirUsuarios ? [...SECTORS, SECTOR_USUARIOS] : SECTORS
+
+  if (active) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400 text-sm">Carregando...</div>}>
+      <Suspense fallback={<Carregando />}>
         {active === "frotas" && <Frotas onBack={() => setActive(null)} />}
         {active === "glp" && <Glp onBack={() => setActive(null)} />}
+        {active === "usuarios" && pode.gerirUsuarios && <Usuarios onBack={() => setActive(null)} />}
       </Suspense>
     )
   }
@@ -70,6 +107,18 @@ export default function App() {
           <h1 className="text-4xl md:text-5xl font-bold text-black tracking-tight">
             BRONX
           </h1>
+          <div className="mt-4 inline-flex items-center gap-3 bg-white border border-slate-200 rounded-full pl-4 pr-1.5 py-1.5">
+            <div className="text-left">
+              <div className="text-sm font-semibold text-slate-800 leading-tight">{perfil.nome}</div>
+              <div className="text-xs text-slate-400 leading-tight">{NIVEL_LABEL[perfil.nivel]}</div>
+            </div>
+            <button
+              onClick={() => { if (window.confirm("Sair do aplicativo?")) sair() }}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-full px-3 py-1.5 transition-colors"
+            >
+              Sair
+            </button>
+          </div>
         </div>
       </header>
 
@@ -95,7 +144,7 @@ export default function App() {
       {/* Cards */}
       <main className="flex-1 px-5 md:px-10 pb-10">
         <div className="max-w-2xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3">
-          {SECTORS.map((sector) => (
+          {sectors.map((sector) => (
             <button
               key={sector.id}
               onClick={() => setActive(sector.id)}

@@ -11,8 +11,8 @@ export function GlpHistorico({
   onBack,
 }: {
   records: GlpRecord[]
-  onStatusChange: (id: string, data: Partial<{ recebido: boolean; movimentado: boolean }>) => void
-  onDelete: (id: string) => void
+  onStatusChange?: (id: string, data: Partial<{ recebido: boolean; movimentado: boolean }>) => void
+  onDelete?: (id: string) => void
   onBack: () => void
 }) {
   const [q, setQ] = useState("")
@@ -168,7 +168,7 @@ export function GlpHistorico({
                     </div>
                   )}
 
-                  <div className="space-y-2">
+                  {onStatusChange && <div className="space-y-2">
                     <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -187,9 +187,9 @@ export function GlpHistorico({
                       />
                       Movimentado
                     </label>
-                  </div>
+                  </div>}
 
-                  <div className="border-t border-slate-100 pt-3">
+                  {onDelete && <div className="border-t border-slate-100 pt-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -204,7 +204,7 @@ export function GlpHistorico({
                       </svg>
                       Excluir solicitação
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>

@@ -235,7 +235,7 @@ export function SearchableSelect({
   )
 }
 
-export function ConditionPicker({ value, onChange }: { value: Condition; onChange: (c: Condition) => void }) {
+export function ConditionPicker({ value, onChange }: { value: Condition | null; onChange: (c: Condition) => void }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       {CONDITIONS.map((c) => (

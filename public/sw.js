@@ -3,7 +3,7 @@
 // (HTML/CSS/JS) para abrir mais rápido em conexões ruins. Os dados (Supabase)
 // nunca são cacheados aqui — sempre buscados direto da rede.
 
-const CACHE_NAME = "bronx-shell-v1"
+const CACHE_NAME = "bronx-shell-v2"
 const APP_SHELL = ["/", "/manifest.webmanifest"]
 
 self.addEventListener("install", (event) => {
@@ -30,6 +30,23 @@ self.addEventListener("fetch", (event) => {
   // Nunca interceptar chamadas de API (Supabase ou qualquer domínio externo) —
   // só cachear os arquivos estáticos do próprio app.
   if (url.origin !== self.location.origin) return
+
+  // Páginas (HTML): sempre tenta a rede primeiro, para que uma versão nova do app
+  // apareça na hora. O cache só é usado se estiver sem internet.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone()
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          }
+          return response
+        })
+        .catch(() => caches.match(request).then((c) => c || caches.match("/"))),
+    )
+    return
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {

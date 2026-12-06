@@ -4,6 +4,8 @@ import { fetchGlpRecords, insertGlpSolicitacao, updateGlpStatus, deleteGlpSolici
 import { GlpHome } from "./components/GlpHome"
 import { GlpForm } from "./components/GlpForm"
 import { GlpHistorico } from "./components/GlpHistorico"
+import { useAuth, permissoes } from "./lib/auth"
+import { mensagemErroFrota as mensagemErro } from "./lib/frotaApi"
 
 export default function Glp({ onBack }: { onBack: () => void }) {
   const [records, setRecords] = useState<GlpRecord[]>([])
@@ -11,6 +13,8 @@ export default function Glp({ onBack }: { onBack: () => void }) {
   const [error, setError]     = useState<string | null>(null)
   const [saving, setSaving]   = useState(false)
   const [view, setView]       = useState<GlpView>("home")
+  const { perfil } = useAuth()
+  const pode = permissoes(perfil?.nivel)
 
   useEffect(() => {
     let active = true
@@ -31,13 +35,14 @@ export default function Glp({ onBack }: { onBack: () => void }) {
     obra: string
     observacao: string
   }) {
+    if (saving || !perfil) return
     setSaving(true)
     try {
-      const created = await insertGlpSolicitacao(data)
+      const created = await insertGlpSolicitacao({ ...data, solicitante: perfil.nome, userId: perfil.id })
       setRecords((prev) => [created, ...prev])
       setView("home")
     } catch (err: any) {
-      setError(err.message ?? "Erro ao salvar solicitação")
+      setError(mensagemErro(err, "Erro ao salvar solicitação"))
     } finally {
       setSaving(false)
     }
@@ -48,7 +53,7 @@ export default function Glp({ onBack }: { onBack: () => void }) {
       const updated = await updateGlpStatus(id, data)
       setRecords((prev) => prev.map((r) => (r.id === id ? updated : r)))
     } catch (err: any) {
-      setError(err.message ?? "Erro ao atualizar status")
+      setError(mensagemErro(err, "Erro ao atualizar status"))
     }
   }
 
@@ -57,7 +62,7 @@ export default function Glp({ onBack }: { onBack: () => void }) {
       await deleteGlpSolicitacao(id)
       setRecords((prev) => prev.filter((r) => r.id !== id))
     } catch (err: any) {
-      setError(err.message ?? "Erro ao excluir solicitação")
+      setError(mensagemErro(err, "Erro ao excluir solicitação"))
     }
   }
 
@@ -78,7 +83,7 @@ export default function Glp({ onBack }: { onBack: () => void }) {
               GÁS LIQUEFEITO DE PETRÓLEO
             </div>
           </div>
-          {view === "home" && (
+          {view === "home" && pode.verHistorico && (
             <button
               onClick={() => setView("historico")}
               className="text-xs text-slate-500 hover:text-slate-800 font-semibold transition-colors"
@@ -104,13 +109,24 @@ export default function Glp({ onBack }: { onBack: () => void }) {
       ) : (
         <>
           {view === "home" && (
-            <GlpHome records={records} onNova={() => setView("nova")} onHistorico={() => setView("historico")} />
+            <GlpHome
+              // Usuário comum vê só as próprias solicitações; conferente e admin veem todas.
+              records={pode.verHistorico ? records : records.filter((r) => r.userId === perfil?.id)}
+              podeVerHistorico={pode.verHistorico}
+              onNova={() => setView("nova")}
+              onHistorico={() => setView("historico")}
+            />
           )}
           {view === "nova" && (
-            <GlpForm onSubmit={handleNova} onBack={() => setView("home")} />
+            <GlpForm solicitante={perfil?.nome ?? ""} saving={saving} onSubmit={handleNova} onBack={() => setView("home")} />
           )}
-          {view === "historico" && (
-            <GlpHistorico records={records} onStatusChange={handleStatusChange} onDelete={handleDelete} onBack={() => setView("home")} />
+          {view === "historico" && pode.verHistorico && (
+            <GlpHistorico
+              records={records}
+              onStatusChange={pode.conferirGlp ? handleStatusChange : undefined}
+              onDelete={pode.excluirRegistros ? handleDelete : undefined}
+              onBack={() => setView("home")}
+            />
           )}
         </>
       )}

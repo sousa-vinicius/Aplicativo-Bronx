@@ -1,20 +1,29 @@
-import { useState } from "react"
-import type { FleetRecord, Condition } from "../types"
+import { useState, useEffect } from "react"
+import type { FleetRecord, Condition, Perfil } from "../types"
+import { listarPessoasAtivas } from "../lib/usuariosApi"
 import { FUEL_OPTIONS, FLEET } from "../constants"
 import { nowLocal } from "../utils"
 import { BackBtn, Field, ConditionPicker, PhotoCapture, inputCls } from "./ui"
 
 export function SaidaForm({
   activeVehicles,
+  perfil,
+  podeEscolherCondutor,
+  saving,
   onSubmit,
   onBack,
 }: {
   activeVehicles: string[]
+  perfil: Perfil
+  podeEscolherCondutor: boolean
+  saving: boolean
   onSubmit: (data: Omit<FleetRecord, "id" | "status">) => void
   onBack: () => void
 }) {
   const [vehicle, setVehicle]       = useState("")
-  const [driver, setDriver]         = useState("")
+  // O condutor é sempre quem está logado. Só o administrador pode escolher outra pessoa.
+  const [driverId, setDriverId]     = useState(perfil.id)
+  const [pessoas, setPessoas]       = useState<{ id: string; nome: string }[]>([{ id: perfil.id, nome: perfil.nome }])
   const [time, setTime]             = useState(nowLocal)
   const [condition, setCondition]   = useState<Condition>("Limpo")
   const [fuel, setFuel]             = useState(75)
@@ -22,12 +31,18 @@ export function SaidaForm({
   const [obs, setObs]               = useState("")
   const [photos, setPhotos]         = useState<string[]>([])
 
+  useEffect(() => {
+    if (!podeEscolherCondutor) return
+    listarPessoasAtivas().then((lista) => { if (lista.length) setPessoas(lista) }).catch(() => {})
+  }, [podeEscolherCondutor])
+
   const availableFleet = FLEET.filter((v) => !activeVehicles.includes(v))
+  const driver = pessoas.find((p) => p.id === driverId)?.nome ?? perfil.nome
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!vehicle || !driver) return
-    onSubmit({ vehicle, driver, departureTime: time, condition, fuelLevel: fuel, route, observations: obs, checkoutPhotos: photos })
+    if (saving || !vehicle) return
+    onSubmit({ vehicle, driver, userId: driverId, departureTime: time, condition, fuelLevel: fuel, route, observations: obs, checkoutPhotos: photos })
   }
 
   return (
@@ -70,15 +85,16 @@ export function SaidaForm({
           )}
         </Field>
 
-        <Field label="Nome do condutor" required>
-          <input
-            required
-            type="text"
-            value={driver}
-            onChange={(e) => setDriver(e.target.value)}
-            placeholder="Nome completo de quem está retirando"
-            className={inputCls}
-          />
+        <Field label="Condutor" required>
+          {podeEscolherCondutor ? (
+            <select value={driverId} onChange={(e) => setDriverId(e.target.value)} className={inputCls}>
+              {pessoas.map((p) => (
+                <option key={p.id} value={p.id}>{p.id === perfil.id ? `${p.nome} (você)` : p.nome}</option>
+              ))}
+            </select>
+          ) : (
+            <div className={`${inputCls} bg-slate-50 text-slate-600`}>{perfil.nome}</div>
+          )}
         </Field>
 
         <Field label="Horário de saída" required>
@@ -133,10 +149,10 @@ export function SaidaForm({
 
         <button
           type="submit"
-          disabled={availableFleet.length === 0}
+          disabled={availableFleet.length === 0 || saving}
           className="w-full bg-amber-400 text-slate-900 font-bold py-4 rounded-2xl hover:bg-amber-300 active:scale-[0.98] transition-all text-sm tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          CONFIRMAR SAÍDA
+          {saving ? "SALVANDO..." : "CONFIRMAR SAÍDA"}
         </button>
       </form>
     </div>
