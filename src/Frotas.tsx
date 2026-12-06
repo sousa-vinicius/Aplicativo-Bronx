@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import type { FleetRecord, FrotasView } from "./types"
-import { fetchFrotaRecords, insertFrotaSaida, updateFrotaDevolucao } from "./lib/frotaApi"
+import { fetchFrotaRecords, insertFrotaSaida, updateFrotaDevolucao, deleteFrotaRecord, mensagemErroFrota } from "./lib/frotaApi"
+import { useAuth, permissoes } from "./lib/auth"
 import { FrotasHome } from "./components/FrotasHome"
 import { SaidaForm } from "./components/SaidaForm"
 import { DevolucaoSelect } from "./components/DevolucaoSelect"
@@ -14,13 +15,24 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
   const [saving, setSaving]     = useState(false)
   const [view, setView]         = useState<FrotasView>("home")
   const [returnId, setReturnId] = useState<string | null>(null)
+  const { perfil, sair } = useAuth()
+  const pode = permissoes(perfil?.nivel)
+
+  async function recarregar() {
+    try {
+      setRecords(await fetchFrotaRecords())
+      setError(null)
+    } catch (err: any) {
+      setError(mensagemErroFrota(err, "Erro ao carregar dados"))
+    }
+  }
 
   useEffect(() => {
     let active = true
     setLoading(true)
     fetchFrotaRecords()
       .then((data) => { if (active) { setRecords(data); setError(null) } })
-      .catch((err) => { if (active) setError(err.message ?? "Erro ao carregar dados") })
+      .catch((err) => { if (active) setError(mensagemErroFrota(err, "Erro ao carregar dados")) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
@@ -28,13 +40,16 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
   const activeVehicles = records.filter((r) => r.status === "ativo").map((r) => r.vehicle)
 
   async function handleSaida(data: Omit<FleetRecord, "id" | "status">) {
+    if (saving) return
     setSaving(true)
     try {
       const created = await insertFrotaSaida(data)
       setRecords((prev) => [created, ...prev])
       setView("home")
     } catch (err: any) {
-      setError(err.message ?? "Erro ao salvar saída")
+      setError(mensagemErroFrota(err, "Erro ao salvar saída"))
+      // Se outra pessoa tirou o veículo ao mesmo tempo, atualiza a lista.
+      if (err?.code === "23505") { await recarregar(); setView("home") }
     } finally {
       setSaving(false)
     }
@@ -46,16 +61,31 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
   }
 
   async function handleDevolucao(id: string, data: Partial<FleetRecord>) {
+    if (saving) return
     setSaving(true)
     try {
       const updated = await updateFrotaDevolucao(id, data)
       setRecords((prev) => prev.map((r) => (r.id === id ? updated : r)))
       setReturnId(null)
       setView("home")
+      // Comum e conferente saem do app depois de devolver o veículo.
+      if (pode.sairAposDevolucao) {
+        await sair(`Devolução do ${updated.vehicle} registrada. Você saiu do aplicativo.`)
+        return
+      }
     } catch (err: any) {
-      setError(err.message ?? "Erro ao salvar devolução")
+      setError(mensagemErroFrota(err, "Erro ao salvar devolução"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await deleteFrotaRecord(id)
+      setRecords((prev) => prev.filter((r) => r.id !== id))
+    } catch (err: any) {
+      setError(mensagemErroFrota(err, "Erro ao excluir registro"))
     }
   }
 
@@ -89,7 +119,7 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
               GESTÃO DE VEÍCULOS
             </div>
           </div>
-          {view === "home" && (
+          {view === "home" && pode.verHistorico && (
             <button
               onClick={() => setView("historico")}
               className="text-xs text-slate-500 hover:text-slate-800 font-semibold transition-colors"
@@ -120,11 +150,15 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
               onSaida={() => setView("saida")}
               onDevolucao={() => setView("devolucao-select")}
               onHistorico={() => setView("historico")}
+              mostrarDevolvidos={pode.verHistorico}
             />
           )}
           {view === "saida" && (
             <SaidaForm
               activeVehicles={activeVehicles}
+              perfil={perfil!}
+              podeEscolherCondutor={pode.saidaPorOutro}
+              saving={saving}
               onSubmit={handleSaida}
               onBack={() => setView("home")}
             />
@@ -139,12 +173,19 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
           {view === "devolucao-form" && returnRecord && (
             <DevolucaoForm
               record={returnRecord}
+              perfil={perfil!}
+              saving={saving}
+              avisoSaida={pode.sairAposDevolucao}
               onSubmit={handleDevolucao}
               onBack={() => { setReturnId(null); setView("devolucao-select") }}
             />
           )}
-          {view === "historico" && (
-            <Historico records={records} onBack={() => setView("home")} />
+          {view === "historico" && pode.verHistorico && (
+            <Historico
+              records={records}
+              onDelete={pode.excluirRegistros ? handleDelete : undefined}
+              onBack={() => setView("home")}
+            />
           )}
         </>
       )}
