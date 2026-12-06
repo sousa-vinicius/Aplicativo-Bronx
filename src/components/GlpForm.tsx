@@ -4,9 +4,13 @@ import { nowLocal } from "../utils"
 import { BackBtn, Field, inputCls, SearchableSelect } from "./ui"
 
 export function GlpForm({
+  solicitante,
+  saving,
   onSubmit,
   onBack,
 }: {
+  solicitante: string
+  saving: boolean
   onSubmit: (data: {
     solicitante: string
     data: string
@@ -18,7 +22,6 @@ export function GlpForm({
   }) => void
   onBack: () => void
 }) {
-  const [solicitante, setSolicitante] = useState("")
   const [data, setData]               = useState(nowLocal)
   const [fornecedor, setFornecedor]   = useState("")
   const [quantidadeStr, setQuantidadeStr] = useState("1")
@@ -29,7 +32,7 @@ export function GlpForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!solicitante || !fornecedor || !obra || quantidade < 1) return
+    if (saving || !fornecedor || !obra || quantidade < 1) return
     onSubmit({ solicitante, data, fornecedor, quantidade, etapaServico, obra, observacao })
   }
 
@@ -47,15 +50,8 @@ export function GlpForm({
       </div>
 
       <form onSubmit={submit} className="px-5 pb-28 space-y-5">
-        <Field label="Nome do solicitante" required>
-          <input
-            required
-            type="text"
-            value={solicitante}
-            onChange={(e) => setSolicitante(e.target.value)}
-            placeholder="Nome completo de quem está solicitando"
-            className={inputCls}
-          />
+        <Field label="Solicitante" required>
+          <div className={`${inputCls} bg-slate-50 text-slate-600`}>{solicitante}</div>
         </Field>
 
         <Field label="Data" required>
@@ -134,9 +130,10 @@ export function GlpForm({
 
         <button
           type="submit"
-          className="w-full bg-orange-400 text-slate-900 font-bold py-4 rounded-2xl hover:bg-orange-300 active:scale-[0.98] transition-all text-sm tracking-widest"
+          disabled={saving}
+          className="w-full bg-orange-400 text-slate-900 font-bold py-4 rounded-2xl hover:bg-orange-300 active:scale-[0.98] transition-all text-sm tracking-widest disabled:opacity-50"
         >
-          ENVIAR SOLICITAÇÃO
+          {saving ? "ENVIANDO..." : "ENVIAR SOLICITAÇÃO"}
         </button>
       </form>
     </div>

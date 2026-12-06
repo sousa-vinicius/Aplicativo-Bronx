@@ -8,11 +8,13 @@ export function FrotasHome({
   onSaida,
   onDevolucao,
   onHistorico,
+  mostrarDevolvidos,
 }: {
   records: FleetRecord[]
   onSaida: () => void
   onDevolucao: () => void
   onHistorico: () => void
+  mostrarDevolvidos: boolean
 }) {
   const active   = records.filter((r) => r.status === "ativo")
   const returned = records.filter((r) => r.status === "devolvido").slice(0, 5)
@@ -100,7 +102,7 @@ export function FrotasHome({
       </div>
 
       {/* Recent returned */}
-      {returned.length > 0 && (
+      {mostrarDevolvidos && returned.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-widest" style={{ fontFamily: "var(--font-mono)" }}>

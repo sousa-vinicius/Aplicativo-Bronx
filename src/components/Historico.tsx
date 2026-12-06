@@ -5,7 +5,15 @@ import { exportCSV, exportPDF } from "../lib/frotaExport"
 import { fetchFrotaRecordPhotos } from "../lib/frotaApi"
 import { BackBtn, CondBadge, FuelPip, inputCls, Lightbox } from "./ui"
 
-export function Historico({ records, onBack }: { records: FleetRecord[]; onBack: () => void }) {
+export function Historico({
+  records,
+  onBack,
+  onDelete,
+}: {
+  records: FleetRecord[]
+  onBack: () => void
+  onDelete?: (id: string) => void
+}) {
   const [q, setQ] = useState("")
   const [vehicleFilter, setVehicleFilter] = useState("")
   const [dateFrom, setDateFrom] = useState("")
@@ -238,6 +246,21 @@ export function Historico({ records, onBack }: { records: FleetRecord[]; onBack:
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
+                  {onDelete && (
+                    <div className="border-t border-slate-100 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Excluir o registro do ${rec.vehicle} (${rec.driver}, saída ${fmt(rec.departureTime)})? Essa ação não pode ser desfeita.`)) {
+                            onDelete(rec.id)
+                          }
+                        }}
+                        className="w-full text-xs font-bold text-red-500 border border-red-200 rounded-xl py-2.5 hover:bg-red-50 transition-colors"
+                      >
+                        Excluir registro
+                      </button>
                     </div>
                   )}
                 </div>
