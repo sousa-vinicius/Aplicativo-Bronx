@@ -9,11 +9,19 @@ export function Historico({
   records,
   onBack,
   onDelete,
+  embedded = false,
+  externalLabel,
+  externalFilters,
 }: {
   records: FleetRecord[]
-  onBack: () => void
+  onBack?: () => void
   onDelete?: (id: string) => void
+  // embedded: usado dentro da página de Histórico, que já filtra os registros.
+  embedded?: boolean
+  externalLabel?: string
+  externalFilters?: { vehicle?: string; dateFrom?: string; dateTo?: string }
 }) {
+  const [limite, setLimite] = useState(30)
   const [q, setQ] = useState("")
   const [vehicleFilter, setVehicleFilter] = useState("")
   const [dateFrom, setDateFrom] = useState("")
@@ -41,7 +49,7 @@ export function Historico({
 
   const vehicleOptions = Array.from(new Set(records.map((r) => r.vehicle))).sort()
 
-  const filtered = records.filter((r) => {
+  const filtered = embedded ? records : records.filter((r) => {
     const matchesQ =
       r.driver.toLowerCase().includes(q.toLowerCase()) ||
       r.vehicle.toLowerCase().includes(q.toLowerCase())
@@ -53,23 +61,23 @@ export function Historico({
   })
 
   const hasFilters = q || vehicleFilter || dateFrom || dateTo
-  const filterLabel = [
+  const filterLabel = embedded && externalLabel ? externalLabel : [
     vehicleFilter || "Todos os veículos",
     dateFrom || dateTo ? `${dateFrom || "início"} a ${dateTo || "hoje"}` : "Todo o período",
   ].join(" · ")
 
   return (
-    <div className="max-w-lg mx-auto px-5 pt-6 pb-10">
-      <div className="mb-5"><BackBtn onClick={onBack} /></div>
-      <div className="flex items-center gap-3 mb-5">
+    <div className={embedded ? "" : "max-w-lg mx-auto px-5 pt-6 pb-10"}>
+      {!embedded && onBack && <div className="mb-5"><BackBtn onClick={onBack} /></div>}
+      {!embedded && <div className="flex items-center gap-3 mb-5">
         <div className="w-1 h-6 rounded-full bg-slate-400" />
         <h2 className="text-xl font-bold text-slate-900" style={{ fontFamily: "var(--font-display)" }}>
           Histórico
         </h2>
-      </div>
+      </div>}
 
       {/* Filtros */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-4 space-y-3">
+      {!embedded && <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-4 space-y-3">
         <input
           type="text"
           value={q}
@@ -119,10 +127,10 @@ export function Historico({
             Limpar filtros
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Ações de exportação */}
-      <div className="flex items-center gap-2 mb-5">
+      <div className={`flex items-center gap-2 mb-5 ${embedded ? "md:max-w-md" : ""}`}>
         <button
           type="button"
           onClick={() => exportCSV(filtered)}
@@ -136,7 +144,7 @@ export function Historico({
         </button>
         <button
           type="button"
-          onClick={() => exportPDF(filtered, filterLabel, { vehicle: vehicleFilter, dateFrom, dateTo })}
+          onClick={() => exportPDF(filtered, filterLabel, embedded ? (externalFilters ?? {}) : { vehicle: vehicleFilter, dateFrom, dateTo })}
           disabled={filtered.length === 0}
           className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold px-3 py-2.5 rounded-xl border border-amber-400 text-amber-700 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
@@ -151,8 +159,8 @@ export function Historico({
         {filtered.length} registro(s) encontrado(s)
       </div>
 
-      <div className="space-y-3">
-        {filtered.map((rec) => {
+      <div className={embedded ? "grid gap-3 md:grid-cols-2 items-start" : "space-y-3"}>
+        {filtered.slice(0, limite).map((rec) => {
           const isOpen = expanded === rec.id
           return (
             <div key={rec.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
@@ -272,6 +280,15 @@ export function Historico({
           <p className="text-center text-slate-400 text-sm py-10">Nenhum registro encontrado.</p>
         )}
       </div>
+      {filtered.length > limite && (
+        <button
+          type="button"
+          onClick={() => setLimite((l) => l + 30)}
+          className="w-full mt-4 text-sm font-semibold text-slate-600 border border-slate-200 bg-white rounded-xl py-3 hover:bg-slate-50"
+        >
+          Mostrar mais ({filtered.length - limite} restantes)
+        </button>
+      )}
       <Lightbox src={preview} onClose={() => setPreview(null)} />
     </div>
   )

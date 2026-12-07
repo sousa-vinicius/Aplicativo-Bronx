@@ -9,7 +9,7 @@ export function GlpHome({
 }: {
   records: GlpRecord[]
   onNova: () => void
-  onHistorico: () => void
+  onHistorico?: () => void
   podeVerHistorico: boolean
 }) {
   const recent = records.slice(0, 6)
@@ -26,7 +26,7 @@ export function GlpHome({
       </div>
 
       {/* Actions */}
-      <div className={`grid ${podeVerHistorico ? "grid-cols-2" : "grid-cols-1"} gap-3 mb-7`}>
+      <div className={`grid ${podeVerHistorico && onHistorico ? "grid-cols-2" : "grid-cols-1"} gap-3 mb-7`}>
         <button
           onClick={onNova}
           className="bg-orange-400 text-slate-900 rounded-2xl p-4 text-left hover:bg-orange-300 active:scale-[0.97] transition-all"
@@ -34,7 +34,7 @@ export function GlpHome({
           <div className="font-bold text-sm" style={{ fontFamily: "var(--font-display)" }}>+ Nova</div>
           <div className="text-xs text-slate-700 mt-0.5">Solicitar GLP</div>
         </button>
-        {podeVerHistorico && <button
+        {podeVerHistorico && onHistorico && <button
           onClick={onHistorico}
           className="bg-white border border-slate-200 rounded-2xl p-4 text-left hover:border-slate-300 active:scale-[0.97] transition-all"
         >

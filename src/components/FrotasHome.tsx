@@ -13,7 +13,7 @@ export function FrotasHome({
   records: FleetRecord[]
   onSaida: () => void
   onDevolucao: () => void
-  onHistorico: () => void
+  onHistorico?: () => void
   mostrarDevolvidos: boolean
 }) {
   const active   = records.filter((r) => r.status === "ativo")
@@ -21,8 +21,10 @@ export function FrotasHome({
   const availableCount = FLEET.filter((v) => !active.find((r) => r.vehicle === v)).length
 
   return (
-    <div className="max-w-lg mx-auto px-5 pt-6 pb-24">
+    <div className="max-w-lg md:max-w-5xl mx-auto px-4 md:px-6 pt-6 pb-24 md:pb-10">
       {/* Stats row — only 2 cards */}
+      <div className="md:grid md:grid-cols-2 md:gap-4 md:items-start">
+      <div>
       <div className="grid grid-cols-2 gap-3 mb-7">
         <div className="bg-white rounded-2xl border border-slate-200 p-3">
           <div className="text-2xl font-bold text-slate-900" style={{ fontFamily: "var(--font-display)" }}>
@@ -69,6 +71,8 @@ export function FrotasHome({
         </button>
       </div>
 
+      </div>
+      <div>
       {/* Fleet status — all vehicles */}
       <div className="mb-7">
         <span className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-3" style={{ fontFamily: "var(--font-mono)" }}>
@@ -108,9 +112,11 @@ export function FrotasHome({
             <span className="text-xs font-bold text-slate-400 uppercase tracking-widest" style={{ fontFamily: "var(--font-mono)" }}>
               Devolvidos recentemente
             </span>
-            <button onClick={onHistorico} className="text-xs text-slate-400 hover:text-slate-700 transition-colors font-medium">
-              Ver todos →
-            </button>
+            {onHistorico && (
+              <button onClick={onHistorico} className="text-xs text-slate-400 hover:text-slate-700 transition-colors font-medium">
+                Ver histórico →
+              </button>
+            )}
           </div>
           <div className="space-y-2">
             {returned.map((rec) => (
@@ -126,6 +132,8 @@ export function FrotasHome({
           </div>
         </div>
       )}
+      </div>
+      </div>
     </div>
   )
 }
