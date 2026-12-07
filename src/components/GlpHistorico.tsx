@@ -9,12 +9,18 @@ export function GlpHistorico({
   onStatusChange,
   onDelete,
   onBack,
+  embedded = false,
+  externalLabel,
 }: {
   records: GlpRecord[]
   onStatusChange?: (id: string, data: Partial<{ recebido: boolean; movimentado: boolean }>) => void
   onDelete?: (id: string) => void
-  onBack: () => void
+  onBack?: () => void
+  // embedded: usado dentro da página de Histórico, que já filtra os registros.
+  embedded?: boolean
+  externalLabel?: string
 }) {
+  const [limite, setLimite] = useState(30)
   const [q, setQ] = useState("")
   const [fornecedorFilter, setFornecedorFilter] = useState("")
   const [obraFilter, setObraFilter] = useState("")
@@ -25,7 +31,7 @@ export function GlpHistorico({
   const fornecedorOptions = Array.from(new Set(records.map((r) => r.fornecedor))).sort()
   const obraOptions = Array.from(new Set(records.map((r) => r.obra))).sort()
 
-  const filtered = records.filter((r) => {
+  const filtered = embedded ? records : records.filter((r) => {
     const matchesQ =
       r.solicitante.toLowerCase().includes(q.toLowerCase()) ||
       r.obra.toLowerCase().includes(q.toLowerCase()) ||
@@ -39,23 +45,23 @@ export function GlpHistorico({
   })
 
   const hasFilters = q || fornecedorFilter || obraFilter || dateFrom || dateTo
-  const filterLabel = [
+  const filterLabel = embedded && externalLabel ? externalLabel : [
     fornecedorFilter || "Todos os fornecedores",
     obraFilter || "Todas as obras",
     dateFrom || dateTo ? `${dateFrom || "início"} a ${dateTo || "hoje"}` : "Todo o período",
   ].join(" · ")
 
   return (
-    <div className="max-w-lg mx-auto px-5 pt-6 pb-10">
-      <div className="mb-5"><BackBtn onClick={onBack} /></div>
-      <div className="flex items-center gap-3 mb-5">
+    <div className={embedded ? "" : "max-w-lg mx-auto px-5 pt-6 pb-10"}>
+      {!embedded && onBack && <div className="mb-5"><BackBtn onClick={onBack} /></div>}
+      {!embedded && <div className="flex items-center gap-3 mb-5">
         <div className="w-1 h-6 rounded-full bg-slate-400" />
         <h2 className="text-xl font-bold text-slate-900" style={{ fontFamily: "var(--font-display)" }}>
           Histórico
         </h2>
-      </div>
+      </div>}
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-4 space-y-3">
+      {!embedded && <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-4 space-y-3">
         <input
           type="text"
           value={q}
@@ -96,9 +102,9 @@ export function GlpHistorico({
             Limpar filtros
           </button>
         )}
-      </div>
+      </div>}
 
-      <div className="flex items-center gap-2 mb-5">
+      <div className={`flex items-center gap-2 mb-5 ${embedded ? "md:max-w-md" : ""}`}>
         <button
           type="button"
           onClick={() => exportCSV(filtered)}
@@ -121,8 +127,8 @@ export function GlpHistorico({
         {filtered.length} registro(s) encontrado(s)
       </div>
 
-      <div className="space-y-3">
-        {filtered.map((r) => {
+      <div className={embedded ? "grid gap-3 md:grid-cols-2 items-start" : "space-y-3"}>
+        {filtered.slice(0, limite).map((r) => {
           const isOpen = expanded === r.id
           return (
             <div key={r.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
@@ -214,6 +220,15 @@ export function GlpHistorico({
           <p className="text-center text-slate-400 text-sm py-10">Nenhum registro encontrado.</p>
         )}
       </div>
+      {filtered.length > limite && (
+        <button
+          type="button"
+          onClick={() => setLimite((l) => l + 30)}
+          className="w-full mt-4 text-sm font-semibold text-slate-600 border border-slate-200 bg-white rounded-xl py-3 hover:bg-slate-50"
+        >
+          Mostrar mais ({filtered.length - limite} restantes)
+        </button>
+      )}
     </div>
   )
 }
