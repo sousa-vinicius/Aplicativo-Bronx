@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react"
 import type { FleetRecord, FrotasView } from "./types"
-import { fetchFrotaRecords, insertFrotaSaida, updateFrotaDevolucao, deleteFrotaRecord, mensagemErroFrota } from "./lib/frotaApi"
+import { fetchFrotaRecords, insertFrotaSaida, updateFrotaDevolucao, mensagemErroFrota } from "./lib/frotaApi"
 import { useAuth, permissoes } from "./lib/auth"
 import { FrotasHome } from "./components/FrotasHome"
 import { SaidaForm } from "./components/SaidaForm"
 import { DevolucaoSelect } from "./components/DevolucaoSelect"
 import { DevolucaoForm } from "./components/DevolucaoForm"
-import { Historico } from "./components/Historico"
+import { PageHeader } from "./components/Shell"
 
-export default function Frotas({ onBack }: { onBack: () => void }) {
+export default function Frotas({ onAbrirHistorico }: { onAbrirHistorico?: () => void }) {
   const [records, setRecords]   = useState<FleetRecord[]>([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
@@ -80,56 +80,23 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
     }
   }
 
-  async function handleDelete(id: string) {
-    try {
-      await deleteFrotaRecord(id)
-      setRecords((prev) => prev.filter((r) => r.id !== id))
-    } catch (err: any) {
-      setError(mensagemErroFrota(err, "Erro ao excluir registro"))
-    }
-  }
-
   const returnRecord = returnId ? records.find((r) => r.id === returnId) ?? null : null
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="app-sticky-header bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-lg mx-auto px-5 py-4 flex items-center gap-4">
-          <button onClick={onBack} className="text-slate-400 hover:text-slate-700 transition-colors">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <h1 className="font-bold text-slate-900 text-lg leading-none" style={{ fontFamily: "var(--font-display)" }}>
-                Frotas
-              </h1>
-              {view !== "home" && (
-                <span className="text-slate-300 text-sm">
-                  / <span className="text-slate-500 text-sm">
-                    {view === "saida" && "Nova Saída"}
-                    {(view === "devolucao-select" || view === "devolucao-form") && "Devolução"}
-                    {view === "historico" && "Histórico"}
-                  </span>
-                </span>
-              )}
-            </div>
-            <div className="text-xs text-slate-400 mt-0.5" style={{ fontFamily: "var(--font-mono)" }}>
-              GESTÃO DE VEÍCULOS
-            </div>
-          </div>
-          {view === "home" && pode.verHistorico && (
-            <button
-              onClick={() => setView("historico")}
-              className="text-xs text-slate-500 hover:text-slate-800 font-semibold transition-colors"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              HISTÓRICO
-            </button>
-          )}
-        </div>
-      </header>
+      <PageHeader
+        titulo="Frotas"
+        subtitulo="GESTÃO DE VEÍCULOS"
+        largura={view === "home" ? "max-w-5xl" : "max-w-lg"}
+        trilha={view !== "home" ? (
+          <span className="text-slate-300 text-sm">
+            / <span className="text-slate-500 text-sm">
+              {view === "saida" && "Nova Saída"}
+              {(view === "devolucao-select" || view === "devolucao-form") && "Devolução"}
+            </span>
+          </span>
+        ) : undefined}
+      />
 
       {error && (
         <div className="max-w-lg mx-auto px-5 pt-4">
@@ -149,7 +116,7 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
               records={records}
               onSaida={() => setView("saida")}
               onDevolucao={() => setView("devolucao-select")}
-              onHistorico={() => setView("historico")}
+              onHistorico={onAbrirHistorico}
               mostrarDevolvidos={pode.verHistorico}
             />
           )}
@@ -180,13 +147,7 @@ export default function Frotas({ onBack }: { onBack: () => void }) {
               onBack={() => { setReturnId(null); setView("devolucao-select") }}
             />
           )}
-          {view === "historico" && pode.verHistorico && (
-            <Historico
-              records={records}
-              onDelete={pode.excluirRegistros ? handleDelete : undefined}
-              onBack={() => setView("home")}
-            />
-          )}
+
         </>
       )}
       {saving && (

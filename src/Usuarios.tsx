@@ -6,6 +6,7 @@ import {
   type UsuarioAdmin,
 } from "./lib/usuariosApi"
 import { BackBtn, Field, inputCls } from "./components/ui"
+import { PageHeader } from "./components/Shell"
 import { fmt } from "./utils"
 
 const NIVEIS: Nivel[] = ["comum", "conferente", "admin"]
@@ -134,7 +135,7 @@ function NovoUsuario({ onCriado, onVoltar }: { onCriado: (email: string, senha: 
   )
 }
 
-export default function Usuarios({ onBack }: { onBack: () => void }) {
+export default function Usuarios() {
   const { perfil } = useAuth()
   const [tela, setTela] = useState<Tela>("lista")
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([])
@@ -178,19 +179,7 @@ export default function Usuarios({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="app-sticky-header bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-lg mx-auto px-5 py-4 flex items-center gap-4">
-          <button onClick={onBack} className="text-slate-400 hover:text-slate-700 transition-colors">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <div className="flex-1">
-            <h1 className="font-bold text-slate-900 text-lg leading-none" style={{ fontFamily: "var(--font-display)" }}>Usuários</h1>
-            <div className="text-xs text-slate-400 mt-0.5" style={{ fontFamily: "var(--font-mono)" }}>GESTÃO DE ACESSOS</div>
-          </div>
-        </div>
-      </header>
+      <PageHeader titulo="Usuários" subtitulo="GESTÃO DE ACESSOS" largura="max-w-3xl" />
 
       {tela === "novo" ? (
         <NovoUsuario
@@ -198,7 +187,7 @@ export default function Usuarios({ onBack }: { onBack: () => void }) {
           onCriado={(email, senha) => { setSenhaMostrada({ email, senha }); setTela("lista"); recarregar() }}
         />
       ) : (
-        <div className="max-w-lg mx-auto px-5 pt-6 pb-24">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 pt-6 pb-24 md:pb-10">
           {erro && (
             <div className="mb-4 bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3 flex items-center justify-between">
               <span>{erro}</span>

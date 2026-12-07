@@ -27,3 +27,20 @@ body {
 .app-fixed-bottom {
   bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Menu inferior do celular: respeita a barra de gestos. */
+.app-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Barra lateral do computador: respeita o notch quando instalado. */
+.app-sidebar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* No celular, o aviso "Salvando..." fica acima do menu inferior. */
+@media (max-width: 767px) {
+  .app-fixed-bottom {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
