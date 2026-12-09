@@ -135,7 +135,7 @@ export function ChecklistForm({
       pintura: pintura!,
       pinturaObs: pintura === "Com problema" ? pinturaObs.trim() : "",
       pneus: pneus!,
-      pneusObs: pneusObs.trim(),
+      pneusObs: pneus === "Precisam de calibragem" ? pneusObs.trim() : "",
       externoLimpeza: extLimpeza!,
       avariaExterna: avExt === "sim",
       avariaExternaObs: avExt === "sim" ? avExtObs.trim() : "",

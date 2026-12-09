@@ -3,6 +3,7 @@ import type { Checklist } from "../types"
 import { fetchChecklistFotos, problemas } from "../lib/checklistApi"
 import { CondBadge, FuelPip, Lightbox } from "./ui"
 import { fmt, csvEscape, downloadBlob } from "../utils"
+import { exportChecklistPDF } from "../lib/checklistExport"
 
 function Linha({ rotulo, ok, valor, obs }: { rotulo: string; ok: boolean; valor: string; obs?: string }) {
   return (
@@ -10,7 +11,7 @@ function Linha({ rotulo, ok, valor, obs }: { rotulo: string; ok: boolean; valor:
       <span className="text-xs text-slate-500">{rotulo}</span>
       <span className="text-right">
         <span className={`text-xs font-semibold ${ok ? "text-emerald-700" : "text-red-600"}`}>{ok ? "✓" : "⚠"} {valor}</span>
-        {obs && <span className="block text-xs text-slate-500 mt-0.5">{obs}</span>}
+        {!ok && obs && <span className="block text-xs text-slate-500 mt-0.5">{obs}</span>}
       </span>
     </div>
   )
@@ -38,6 +39,7 @@ export function ChecklistLista({ lista, rotulo, onDelete }: {
   const [fotos, setFotos] = useState<Record<string, string[] | "carregando">>({})
   const [zoom, setZoom] = useState<string | null>(null)
   const [limite, setLimite] = useState(30)
+  const [gerandoPdf, setGerandoPdf] = useState(false)
 
   async function abrir(c: Checklist) {
     const novo = aberto === c.id ? null : c.id
@@ -55,7 +57,7 @@ export function ChecklistLista({ lista, rotulo, onDelete }: {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4 md:max-w-xs">
+      <div className="flex items-center gap-2 mb-4 md:max-w-md">
         <button
           type="button"
           onClick={() => exportarCSV(lista, rotulo)}
@@ -63,6 +65,17 @@ export function ChecklistLista({ lista, rotulo, onDelete }: {
           className="flex-1 border border-slate-200 bg-white rounded-xl py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
         >
           ⤓ Baixar CSV
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            setGerandoPdf(true)
+            try { await exportChecklistPDF(lista, rotulo) } finally { setGerandoPdf(false) }
+          }}
+          disabled={lista.length === 0 || gerandoPdf}
+          className="flex-1 rounded-xl py-2.5 text-sm font-semibold border border-emerald-400 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40"
+        >
+          {gerandoPdf ? "Gerando..." : "⤓ Baixar PDF"}
         </button>
       </div>
       <div className="text-xs text-slate-400 mb-3" style={{ fontFamily: "var(--font-mono)" }}>{lista.length} checklist(s) encontrado(s)</div>
