@@ -1,7 +1,7 @@
 import type { Nivel } from "../types"
 import { permissoes, NIVEL_LABEL } from "../lib/auth"
 
-export type Secao = "inicio" | "frotas" | "glp" | "historico" | "usuarios"
+export type Secao = "inicio" | "frotas" | "glp" | "checklist" | "historico" | "usuarios"
 
 // ─── Ícones ──────────────────────────────────────────────────────────────────
 const s = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const }
@@ -24,6 +24,12 @@ const ICONES: Record<Secao, React.ReactNode> = {
       <path d="M12 3c2.5 3.5-3 5-1.8 8.8A4.6 4.6 0 1 0 17.6 13c-1.2 1.8-2.6.6-2-1.2.7-2.6-.9-6.2-3.6-8.8z" />
     </svg>
   ),
+  checklist: (
+    <svg viewBox="0 0 24 24" className="w-6 h-6" {...s}>
+      <rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1" />
+      <path d="M8.5 11.5l2 2 4-4M8.5 17h7" />
+    </svg>
+  ),
   historico: (
     <svg viewBox="0 0 24 24" className="w-6 h-6" {...s}>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
@@ -41,6 +47,7 @@ const ROTULOS: Record<Secao, string> = {
   inicio: "Início",
   frotas: "Frotas",
   glp: "Gás",
+  checklist: "Checklist",
   historico: "Histórico",
   usuarios: "Usuários",
 }
@@ -49,6 +56,7 @@ export function secoesVisiveis(nivel: Nivel): Secao[] {
   const p = permissoes(nivel)
   return [
     "inicio", "frotas", "glp",
+    ...(p.fazerChecklist ? (["checklist"] as Secao[]) : []),
     ...(p.verHistorico ? (["historico"] as Secao[]) : []),
     ...(p.gerirUsuarios ? (["usuarios"] as Secao[]) : []),
   ]

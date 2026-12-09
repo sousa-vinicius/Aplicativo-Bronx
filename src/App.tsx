@@ -1,13 +1,14 @@
 import { useState, useEffect, lazy, Suspense } from "react"
 import { useAuth, permissoes, NIVEL_LABEL } from "./lib/auth"
 import { Login } from "./components/Login"
-import { Shell, type Secao } from "./components/Shell"
+import { Shell, secoesVisiveis, type Secao } from "./components/Shell"
 import type { TipoHistorico } from "./HistoricoPage"
 
 const Frotas = lazy(() => import("./Frotas"))
 const Glp = lazy(() => import("./Glp"))
 const Usuarios = lazy(() => import("./Usuarios"))
 const HistoricoPage = lazy(() => import("./HistoricoPage"))
+const Checklist = lazy(() => import("./Checklist"))
 
 const Carregando = () => (
   <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400 text-sm">Carregando...</div>
@@ -40,6 +41,14 @@ const CARTOES: Cartao[] = [
     tag: "GLP",
   },
   {
+    id: "checklist",
+    label: "Checklist",
+    sublabel: "Verificação Diária",
+    description: "Conferir todo dia pintura, pneus, limpeza, quilometragem, combustível, porta-malas e avarias, com fotos.",
+    accent: "emerald",
+    tag: "CONFERÊNCIA",
+  },
+  {
     id: "historico",
     label: "Histórico",
     sublabel: "Relatórios e Gráficos",
@@ -61,6 +70,7 @@ const ACCENT: Record<string, { tag: string; bar: string }> = {
   amber:  { tag: "text-amber-500",  bar: "bg-amber-400" },
   orange: { tag: "text-orange-500", bar: "bg-orange-400" },
   blue:   { tag: "text-blue-600",   bar: "bg-blue-500" },
+  emerald:{ tag: "text-emerald-600", bar: "bg-emerald-500" },
   slate:  { tag: "text-slate-500",  bar: "bg-slate-500" },
 }
 
@@ -131,7 +141,7 @@ export default function App() {
   if (!session || !perfil) return <Login />
 
   const pode = permissoes(perfil.nivel)
-  const secoes: Secao[] = ["inicio", "frotas", "glp", ...(pode.verHistorico ? ["historico" as Secao] : []), ...(pode.gerirUsuarios ? ["usuarios" as Secao] : [])]
+  const secoes = secoesVisiveis(perfil.nivel)
   const atual = secoes.includes(secao) ? secao : "inicio"
 
   function abrirHistorico(tipo: TipoHistorico) {
@@ -149,6 +159,7 @@ export default function App() {
         )}
         {atual === "frotas" && <Frotas onAbrirHistorico={pode.verHistorico ? () => abrirHistorico("frota") : undefined} />}
         {atual === "glp" && <Glp onAbrirHistorico={pode.verHistorico ? () => abrirHistorico("gas") : undefined} />}
+        {atual === "checklist" && <Checklist onAbrirHistorico={pode.verHistorico ? () => abrirHistorico("checklist") : undefined} />}
         {atual === "historico" && <HistoricoPage tipoInicial={tipoHistorico} />}
         {atual === "usuarios" && <Usuarios />}
       </Suspense>

@@ -5,11 +5,12 @@ import type { Nivel, Perfil } from "../types"
 
 // ─── O que cada nível pode fazer ─────────────────────────────────────────────
 // comum      → saída/devolução de veículos, pedir gás, ver o que está em campo
-// conferente → tudo do comum + históricos + marcar gás recebido/movimentado
+// conferente → tudo do comum + checklist diário + históricos + marcar gás recebido/movimentado
 // admin      → tudo + gestão de usuários + excluir registros + saída em nome de outra pessoa
 export function permissoes(nivel: Nivel | undefined) {
   return {
     verHistorico:       nivel === "conferente" || nivel === "admin",
+    fazerChecklist:     nivel === "conferente" || nivel === "admin",
     conferirGlp:        nivel === "conferente" || nivel === "admin",
     excluirRegistros:   nivel === "admin",
     gerirUsuarios:      nivel === "admin",

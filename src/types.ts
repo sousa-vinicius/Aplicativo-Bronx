@@ -54,3 +54,32 @@ export interface GlpRecord {
   movimentado: boolean
   userId?: string
 }
+
+// ─── Checklist diário dos veículos ───────────────────────────────────────────
+
+export type StatusItem = "OK" | "Com problema"
+export type StatusPneus = "Calibrados" | "Precisam de calibragem"
+
+export interface Checklist {
+  id: string
+  vehicle: string
+  data: string
+  userId?: string
+  conferente: string
+  pintura: StatusItem
+  pinturaObs: string
+  pneus: StatusPneus
+  pneusObs: string
+  externoLimpeza: Condition
+  avariaExterna: boolean
+  avariaExternaObs: string
+  km: number
+  combustivel: number
+  internoLimpeza: Condition
+  portaMalas: StatusItem // "Com problema" = avaria no porta-malas
+  portaMalasObs: string
+  avariaInterna: boolean
+  avariaInternaObs: string
+  observacoes: string
+  fotos?: string[]
+}
