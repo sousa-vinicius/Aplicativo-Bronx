@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from "react"
-import type { FleetRecord, GlpRecord } from "./types"
+import type { Checklist, FleetRecord, GlpRecord } from "./types"
 import { useAuth, permissoes } from "./lib/auth"
 import { fetchFrotaRecords, deleteFrotaRecord, mensagemErroFrota } from "./lib/frotaApi"
 import { fetchGlpRecords, updateGlpStatus, deleteGlpSolicitacao } from "./lib/glpApi"
 import { Historico } from "./components/Historico"
 import { GlpHistorico } from "./components/GlpHistorico"
+import { ChecklistLista } from "./components/ChecklistLista"
+import { fetchChecklists, deleteChecklist, problemas } from "./lib/checklistApi"
 import { inputCls } from "./components/ui"
 import { Cartao, Indicador, BarrasHorizontais, Colunas, BarraDividida, num } from "./components/charts"
 import {
   PERIODOS, type Periodo, intervalo, dentro, rotuloPeriodo, porMes, agrupar, opcoes,
-  chavePessoa, mapaNomes,
+  chavePessoa, mapaNomes, dataLocal,
 } from "./lib/relatorio"
 import { PageHeader } from "./components/Shell"
 
-export type TipoHistorico = "frota" | "gas"
+export type TipoHistorico = "frota" | "gas" | "checklist"
 
 // ─── Peças de filtro ─────────────────────────────────────────────────────────
 
@@ -333,6 +335,115 @@ function HistoricoGas({ registros, podeConferir, podeExcluir, onStatus, onExclui
   )
 }
 
+// ─── Checklist ───────────────────────────────────────────────────────────────
+
+function HistoricoChecklist({ registros, podeExcluir, onExcluir }: {
+  registros: Checklist[]
+  podeExcluir: boolean
+  onExcluir: (id: string) => void
+}) {
+  const [periodo, setPeriodo] = useState<Periodo>("30")
+  const [de, setDe] = useState("")
+  const [ate, setAte] = useState("")
+  const [veiculo, setVeiculo] = useState("")
+  const [pessoa, setPessoa] = useState("")
+  const [situacao, setSituacao] = useState("")
+
+  const nomes = useMemo(() => mapaNomes(registros.map((r) => r.conferente)), [registros])
+  const nomeDe = (r: Checklist) => nomes.get(chavePessoa(r.conferente)) ?? r.conferente
+  const intv = intervalo(periodo, de, ate)
+
+  const filtrados = registros.filter((r) =>
+    dentro(r.data, intv) &&
+    (!veiculo || r.vehicle === veiculo) &&
+    (!pessoa || chavePessoa(r.conferente) === pessoa) &&
+    (!situacao || (situacao === "problema" ? problemas(r).length > 0 : problemas(r).length === 0)),
+  )
+
+  const comProblema = filtrados.filter((r) => problemas(r).length > 0)
+  const dias = new Set(filtrados.map((r) => dataLocal(r.data))).size
+  // Km rodados = maior leitura − menor leitura de cada veículo no período.
+  const kmPorVeiculo = agrupar(filtrados, (r) => r.vehicle).map((p) => {
+    const kms = filtrados.filter((r) => r.vehicle === p.label).map((r) => r.km)
+    return { label: p.label, value: kms.length > 1 ? Math.max(...kms) - Math.min(...kms) : 0 }
+  }).sort((a, b) => b.value - a.value)
+  const kmTotal = kmPorVeiculo.reduce((a, p) => a + p.value, 0)
+  const porItem = agrupar(filtrados.flatMap((r) => problemas(r)), (x) => x)
+
+  const pessoaOps = [...nomes.entries()].map(([k, v]) => ({ value: k, label: v })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"))
+  const chavePorNome = (nome: string) => [...nomes.entries()].find(([, v]) => v === nome)?.[0] ?? ""
+  const label = [rotuloPeriodo(periodo, intv), veiculo, pessoa ? nomes.get(pessoa) : "", situacao === "problema" ? "Com problema" : situacao ? "Sem problema" : ""].filter(Boolean).join(" · ")
+  const algumFiltro = veiculo || pessoa || situacao
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
+        <FiltroPeriodo periodo={periodo} setPeriodo={setPeriodo} de={de} setDe={setDe} ate={ate} setAte={setAte} />
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+          <Seletor label="Veículo" value={veiculo} onChange={setVeiculo} todos="Todos" opcoes={opcoes(registros.map((r) => r.vehicle)).map((v) => ({ value: v, label: v }))} />
+          <Seletor label="Conferente" value={pessoa} onChange={setPessoa} todos="Todos" opcoes={pessoaOps} />
+          <Seletor label="Situação" value={situacao} onChange={setSituacao} todos="Todas" opcoes={[{ value: "problema", label: "Com problema" }, { value: "ok", label: "Sem problema" }]} />
+        </div>
+        {algumFiltro && (
+          <div className="flex flex-wrap items-center gap-2">
+            {veiculo && <Chip texto={veiculo} onLimpar={() => setVeiculo("")} />}
+            {pessoa && <Chip texto={nomes.get(pessoa) ?? pessoa} onLimpar={() => setPessoa("")} />}
+            {situacao && <Chip texto={situacao === "problema" ? "Com problema" : "Sem problema"} onLimpar={() => setSituacao("")} />}
+            <button type="button" onClick={() => { setVeiculo(""); setPessoa(""); setSituacao("") }} className="text-xs font-semibold text-slate-400 hover:text-slate-700">Limpar tudo</button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Indicador valor={num(filtrados.length)} rotulo="Checklists" detalhe={rotuloPeriodo(periodo, intv)} />
+        <Indicador valor={num(dias)} rotulo="Dias com checklist" />
+        <Indicador valor={filtrados.length ? `${Math.round((comProblema.length / filtrados.length) * 100)}%` : "—"} rotulo="Com algum problema" detalhe={`${comProblema.length} de ${filtrados.length}`} />
+        <Indicador valor={`${num(kmTotal)} km`} rotulo="Rodados no período" detalhe="pelas leituras do painel" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Cartao titulo="Checklists por mês" subtitulo="Últimos 12 meses do filtro" className="lg:col-span-2">
+          <Colunas dados={porMes(filtrados, (r) => r.data).map((p) => ({ ...p, detalhe: "checklists" }))} />
+        </Cartao>
+        <Cartao titulo="Problemas encontrados" subtitulo="Quantas vezes cada item apareceu com problema">
+          <BarrasHorizontais dados={porItem} />
+        </Cartao>
+        <Cartao titulo="Km rodados por veículo" subtitulo="Diferença entre a maior e a menor leitura no período">
+          <BarrasHorizontais dados={kmPorVeiculo} unidade=" km" />
+        </Cartao>
+        <Cartao titulo="Checklists por veículo" subtitulo="Clique para filtrar">
+          <BarrasHorizontais dados={agrupar(filtrados, (r) => r.vehicle)} onSelect={(v) => setVeiculo(veiculo === v ? "" : v)} selecionado={veiculo} />
+        </Cartao>
+        <Cartao titulo="Limpeza">
+          <div className="text-xs font-semibold text-slate-500 mb-2">Externa</div>
+          <BarraDividida
+            a={{ label: "Limpo", value: filtrados.filter((r) => r.externoLimpeza === "Limpo").length }}
+            b={{ label: "Sujo", value: filtrados.filter((r) => r.externoLimpeza === "Sujo").length }}
+          />
+          <div className="text-xs font-semibold text-slate-500 mb-2 mt-6">Interna</div>
+          <BarraDividida
+            a={{ label: "Limpo", value: filtrados.filter((r) => r.internoLimpeza === "Limpo").length }}
+            b={{ label: "Sujo", value: filtrados.filter((r) => r.internoLimpeza === "Sujo").length }}
+          />
+        </Cartao>
+        <Cartao titulo="Checklists por conferente" subtitulo="Clique para filtrar" className="lg:col-span-2">
+          <BarrasHorizontais
+            dados={agrupar(filtrados, nomeDe)}
+            limite={8}
+            onSelect={(n) => { const k = chavePorNome(n); setPessoa(pessoa === k ? "" : k) }}
+            selecionado={pessoa ? nomes.get(pessoa) : undefined}
+          />
+        </Cartao>
+      </div>
+
+      <div>
+        <h3 className="text-sm font-bold text-slate-800 mb-3">Registros</h3>
+        <ChecklistLista key={label} lista={filtrados} rotulo={label} onDelete={podeExcluir ? onExcluir : undefined} />
+      </div>
+    </div>
+  )
+}
+
 // ─── Página ──────────────────────────────────────────────────────────────────
 
 export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?: TipoHistorico }) {
@@ -341,6 +452,7 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
   const [tipo, setTipo] = useState<TipoHistorico>(tipoInicial)
   const [frota, setFrota] = useState<FleetRecord[] | null>(null)
   const [gas, setGas] = useState<GlpRecord[] | null>(null)
+  const [checklists, setChecklists] = useState<Checklist[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => { setTipo(tipoInicial) }, [tipoInicial])
@@ -352,7 +464,17 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
     if (tipo === "gas" && gas === null) {
       fetchGlpRecords().then(setGas).catch((e) => setErro(mensagemErroFrota(e, "Erro ao carregar o gás")))
     }
-  }, [tipo, frota, gas])
+    if (tipo === "checklist" && checklists === null) {
+      fetchChecklists().then(setChecklists).catch((e) => setErro(mensagemErroFrota(e, "Erro ao carregar os checklists")))
+    }
+  }, [tipo, frota, gas, checklists])
+
+  async function excluirChecklist(id: string) {
+    try {
+      await deleteChecklist(id)
+      setChecklists((p) => p?.filter((r) => r.id !== id) ?? p)
+    } catch (e) { setErro(mensagemErroFrota(e, "Erro ao excluir")) }
+  }
 
   async function excluirFrota(id: string) {
     try {
@@ -373,20 +495,20 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
     } catch (e) { setErro(mensagemErroFrota(e, "Erro ao excluir")) }
   }
 
-  const dados = tipo === "frota" ? frota : gas
+  const dados = tipo === "frota" ? frota : tipo === "gas" ? gas : checklists
 
   return (
     <div className="min-h-screen bg-slate-50">
       <PageHeader titulo="Histórico" subtitulo="RELATÓRIOS E GRÁFICOS" largura="max-w-6xl">
         {/* Alternador Frota | Gás */}
         <div className="inline-flex bg-slate-100 rounded-xl p-1" role="tablist">
-          {([["frota", "Frota"], ["gas", "Gás"]] as const).map(([id, txt]) => (
+          {([["frota", "Frota"], ["gas", "Gás"], ["checklist", "Checklist"]] as const).map(([id, txt]) => (
             <button
               key={id}
               role="tab"
               aria-selected={tipo === id}
               onClick={() => setTipo(id)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${tipo === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+              className={`px-3 md:px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${tipo === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
             >
               {txt}
             </button>
@@ -405,6 +527,8 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
           <div className="py-16 text-center text-slate-400 text-sm">Carregando registros...</div>
         ) : tipo === "frota" ? (
           <HistoricoFrota registros={frota!} podeExcluir={pode.excluirRegistros} onExcluir={excluirFrota} />
+        ) : tipo === "checklist" ? (
+          <HistoricoChecklist registros={checklists!} podeExcluir={pode.excluirRegistros} onExcluir={excluirChecklist} />
         ) : (
           <HistoricoGas
             registros={gas!}
