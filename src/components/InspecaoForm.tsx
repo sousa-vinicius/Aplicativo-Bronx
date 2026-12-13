@@ -166,7 +166,7 @@ export function InspecaoForm({
       responsavel: perfil.nome,
       km: kmNum,
       combustivel: tipo === "diario" ? combustivel! : undefined,
-      obraDestino: tipo === "diario" ? obra.trim() : "",
+      obraDestino: tipo === "semanal" ? obra.trim() : "",
       itens: limpas,
       avarias: tipo === "diario" ? avarias.trim() : "",
       manutencao: tipo === "diario" ? manutencao.trim() : "",
@@ -228,7 +228,6 @@ export function InspecaoForm({
               )}
             </Field>
             {tipo === "diario" && (
-              <>
                 <Field label="Combustível" required>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                     {FUEL_OPTIONS.map((o) => (
@@ -244,10 +243,11 @@ export function InspecaoForm({
                     ))}
                   </div>
                 </Field>
+            )}
+            {tipo === "semanal" && (
                 <Field label="Obra / destino">
-                  <input value={obra} onChange={(e) => setObra(e.target.value)} placeholder="Se já souber para onde o veículo vai" className={inputCls} />
+                  <input value={obra} onChange={(e) => setObra(e.target.value)} placeholder="Obra ou atividade em que o veículo está sendo usado" className={inputCls} />
                 </Field>
-              </>
             )}
           </div>
         </Bloco>
