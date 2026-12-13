@@ -96,3 +96,16 @@ export const FORNECEDORES_GLP = [
   "São Fernando",
   "Lira Gás",
 ]
+
+// Placas dos veículos (preencher quando tiver). Vazio = não mostra.
+export const PLACAS: Record<string, string> = {
+  "FIAT/ARGO DRIVE 1.0": "",
+  "CHEVROLET/S10 LS DD4": "",
+  "VW/SAVEIRO CS RB MPI": "",
+  "FIAT/STRADA FREEDOM CD13": "",
+  "CHEVROLET/ONIX 1.0MT LT": "",
+}
+
+export function placaDe(veiculo: string) {
+  return PLACAS[veiculo] ?? ""
+}

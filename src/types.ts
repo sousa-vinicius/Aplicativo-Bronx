@@ -83,3 +83,42 @@ export interface Checklist {
   observacoes: string
   fotos?: string[]
 }
+
+// ─── Checklist de Controle de Frota (diário e semanal) ──────────────────────
+
+export type RespostaItem = "OK" | "NC" | "NA"
+
+export interface Pendencia {
+  descricao: string
+  prioridade: "Alta" | "Média" | "Baixa"
+  responsavel: string
+  prazo: string // AAAA-MM-DD
+  status: "Aberta" | "Em andamento" | "Concluída"
+}
+
+export interface Inspecao {
+  id: string
+  tipo: "diario" | "semanal"
+  vehicle: string
+  data: string
+  semanaInicio?: string
+  userId?: string
+  responsavel: string
+  km: number
+  combustivel?: number
+  obraDestino: string
+  itens: Record<string, { r: RespostaItem; obs?: string }>
+  totalNc: number
+  ncSeguranca: number
+  avarias: string
+  manutencao: string
+  liberacao?: "sim" | "restricao" | "nao"
+  situacao?: "disponivel" | "restricao" | "indisponivel"
+  pendencias: Pendencia[]
+  observacoes: string
+  fotos?: string[]
+  aprovacao?: "pendente" | "aprovado" | "devolvido"
+  aprovadoPor?: string
+  aprovadoEm?: string
+  comentarioAprovacao?: string
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import type { Checklist, FleetRecord, GlpRecord } from "./types"
+import type { Checklist, FleetRecord, GlpRecord, Inspecao } from "./types"
 import { useAuth, permissoes } from "./lib/auth"
 import { fetchFrotaRecords, deleteFrotaRecord, mensagemErroFrota } from "./lib/frotaApi"
 import { fetchGlpRecords, updateGlpStatus, deleteGlpSolicitacao } from "./lib/glpApi"
@@ -7,6 +7,8 @@ import { Historico } from "./components/Historico"
 import { GlpHistorico } from "./components/GlpHistorico"
 import { ChecklistLista } from "./components/ChecklistLista"
 import { fetchChecklists, deleteChecklist, problemas } from "./lib/checklistApi"
+import { fetchInspecoes, deleteInspecao, decidirSemanal } from "./lib/inspecaoApi"
+import { HistoricoInspecoes } from "./components/HistoricoInspecoes"
 import { inputCls } from "./components/ui"
 import { Cartao, Indicador, BarrasHorizontais, Colunas, BarraDividida, num } from "./components/charts"
 import {
@@ -14,68 +16,9 @@ import {
   chavePessoa, mapaNomes, dataLocal,
 } from "./lib/relatorio"
 import { PageHeader } from "./components/Shell"
+import { Seletor, FiltroPeriodo, Chip } from "./components/filtros"
 
 export type TipoHistorico = "frota" | "gas" | "checklist"
-
-// ─── Peças de filtro ─────────────────────────────────────────────────────────
-
-function Seletor({ label, value, onChange, opcoes: ops, todos }: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  opcoes: { value: string; label: string }[]
-  todos: string
-}) {
-  return (
-    <label className="block min-w-0">
-      <span className="block text-xs font-semibold text-slate-500 mb-1">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`${inputCls} py-2.5 text-sm`}>
-        <option value="">{todos}</option>
-        {ops.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </label>
-  )
-}
-
-function FiltroPeriodo({ periodo, setPeriodo, de, setDe, ate, setAte }: {
-  periodo: Periodo; setPeriodo: (p: Periodo) => void
-  de: string; setDe: (v: string) => void
-  ate: string; setAte: (v: string) => void
-}) {
-  return (
-    <div>
-      <span className="block text-xs font-semibold text-slate-500 mb-1">Período</span>
-      <div className="flex flex-wrap gap-1.5">
-        {PERIODOS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => setPeriodo(p.id)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-              periodo === p.id ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
-            }`}
-          >
-            {periodo === p.id && "✓ "}{p.label}
-          </button>
-        ))}
-      </div>
-      {periodo === "personalizado" && (
-        <div className="grid grid-cols-2 gap-2 mt-2 max-w-sm">
-          <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={`${inputCls} py-2 text-sm`} aria-label="De" />
-          <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className={`${inputCls} py-2 text-sm`} aria-label="Até" />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Chip({ texto, onLimpar }: { texto: string; onLimpar: () => void }) {
-  return (
-    <button type="button" onClick={onLimpar} className="inline-flex items-center gap-1.5 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-2.5 py-1 hover:bg-blue-100">
-      {texto} <span aria-hidden>✕</span>
-    </button>
-  )
-}
 
 // ─── Frota ───────────────────────────────────────────────────────────────────
 
@@ -453,6 +396,8 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
   const [frota, setFrota] = useState<FleetRecord[] | null>(null)
   const [gas, setGas] = useState<GlpRecord[] | null>(null)
   const [checklists, setChecklists] = useState<Checklist[] | null>(null)
+  const [inspecoes, setInspecoes] = useState<Inspecao[] | null>(null)
+  const [subCk, setSubCk] = useState<"diario" | "semanal" | "anterior">("diario")
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => { setTipo(tipoInicial) }, [tipoInicial])
@@ -464,10 +409,27 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
     if (tipo === "gas" && gas === null) {
       fetchGlpRecords().then(setGas).catch((e) => setErro(mensagemErroFrota(e, "Erro ao carregar o gás")))
     }
-    if (tipo === "checklist" && checklists === null) {
+    if (tipo === "checklist" && subCk === "anterior" && checklists === null) {
       fetchChecklists().then(setChecklists).catch((e) => setErro(mensagemErroFrota(e, "Erro ao carregar os checklists")))
     }
-  }, [tipo, frota, gas, checklists])
+    if (tipo === "checklist" && subCk !== "anterior" && inspecoes === null) {
+      fetchInspecoes().then(setInspecoes).catch((e) => setErro(mensagemErroFrota(e, "Erro ao carregar os checklists")))
+    }
+  }, [tipo, frota, gas, checklists, inspecoes, subCk])
+
+  async function excluirInspecao(id: string) {
+    try {
+      await deleteInspecao(id)
+      setInspecoes((p) => p?.filter((r) => r.id !== id) ?? p)
+    } catch (e) { setErro(mensagemErroFrota(e, "Erro ao excluir")) }
+  }
+  async function decidir(id: string, d: "aprovado" | "devolvido", comentario: string) {
+    if (!perfil) return
+    try {
+      const up = await decidirSemanal(id, d, { id: perfil.id, nome: perfil.nome }, comentario)
+      setInspecoes((p) => p?.map((r) => (r.id === id ? up : r)) ?? p)
+    } catch (e) { setErro(mensagemErroFrota(e, "Erro ao salvar a aprovação")) }
+  }
 
   async function excluirChecklist(id: string) {
     try {
@@ -495,7 +457,7 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
     } catch (e) { setErro(mensagemErroFrota(e, "Erro ao excluir")) }
   }
 
-  const dados = tipo === "frota" ? frota : tipo === "gas" ? gas : checklists
+  const dados = tipo === "frota" ? frota : tipo === "gas" ? gas : subCk === "anterior" ? checklists : inspecoes
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -528,7 +490,28 @@ export default function HistoricoPage({ tipoInicial = "frota" }: { tipoInicial?:
         ) : tipo === "frota" ? (
           <HistoricoFrota registros={frota!} podeExcluir={pode.excluirRegistros} onExcluir={excluirFrota} />
         ) : tipo === "checklist" ? (
-          <HistoricoChecklist registros={checklists!} podeExcluir={pode.excluirRegistros} onExcluir={excluirChecklist} />
+          <>
+            <div className="flex flex-wrap gap-1.5 mb-4" role="tablist" aria-label="Tipo de checklist">
+              {([["diario", "Diário"], ["semanal", "Semanal"], ["anterior", "Modelo anterior"]] as const).map(([id, txt]) => (
+                <button key={id} role="tab" aria-selected={subCk === id} onClick={() => setSubCk(id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${subCk === id ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"}`}>
+                  {txt}
+                </button>
+              ))}
+            </div>
+            {subCk === "anterior" ? (
+              <HistoricoChecklist registros={checklists!} podeExcluir={pode.excluirRegistros} onExcluir={excluirChecklist} />
+            ) : (
+              <HistoricoInspecoes
+                key={subCk}
+                tipo={subCk}
+                registros={inspecoes!.filter((r) => r.tipo === subCk)}
+                podeExcluir={pode.excluirRegistros}
+                onExcluir={excluirInspecao}
+                onDecidir={pode.excluirRegistros ? decidir : undefined}
+              />
+            )}
+          </>
         ) : (
           <HistoricoGas
             registros={gas!}
