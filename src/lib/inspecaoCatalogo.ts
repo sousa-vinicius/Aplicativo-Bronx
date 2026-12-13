@@ -28,7 +28,6 @@ export const DIARIO: SecaoCatalogo[] = [
     itens: [
       { codigo: "d_pneus_condicao", texto: "Pneus em condições adequadas, sem cortes ou deformações", seguranca: true, avaria: true },
       { codigo: "d_pneus_calibragem", texto: "Pneus calibrados visualmente e sem aparência de baixa pressão", seguranca: true },
-      { codigo: "d_estepe", texto: "Estepe em condições de uso" },
       { codigo: "d_rodas", texto: "Rodas e parafusos aparentemente íntegros", seguranca: true, avaria: true },
       { codigo: "d_farois", texto: "Faróis e lanternas funcionando", seguranca: true },
       { codigo: "d_setas_freio", texto: "Setas e luz de freio funcionando", seguranca: true },
@@ -64,18 +63,6 @@ export const DIARIO: SecaoCatalogo[] = [
       { codigo: "d_freios", texto: "Freios funcionando normalmente", seguranca: true },
       { codigo: "d_direcao", texto: "Direção funcionando normalmente", seguranca: true },
       { codigo: "d_combustivel_suficiente", texto: "Combustível suficiente para o deslocamento planejado" },
-    ],
-  },
-  {
-    codigo: "equipamentos",
-    titulo: "Equipamentos e organização",
-    itens: [
-      { codigo: "d_triangulo", texto: "Triângulo de sinalização disponível", seguranca: true },
-      { codigo: "d_macaco", texto: "Macaco e chave de roda disponíveis, quando aplicáveis" },
-      { codigo: "d_primeiros_socorros", texto: "Kit de primeiros socorros, se previsto pela empresa" },
-      { codigo: "d_materiais", texto: "Materiais e ferramentas devidamente acondicionados", seguranca: true },
-      { codigo: "d_carga", texto: "Carga organizada e sem risco de deslocamento", seguranca: true },
-      { codigo: "d_objetos_soltos", texto: "Veículo sem objetos soltos que comprometam a segurança", seguranca: true },
     ],
   },
 ]
@@ -137,6 +124,18 @@ export const SEMANAL: SecaoCatalogo[] = [
       { codigo: "s_chaves", texto: "Chaves e documentos sob controle" },
     ],
   },
+  {
+    codigo: "equipamentos",
+    titulo: "Equipamentos e organização",
+    itens: [
+      { codigo: "s_eq_triangulo", texto: "Triângulo de sinalização disponível", seguranca: true },
+      { codigo: "s_eq_macaco", texto: "Macaco e chave de roda disponíveis, quando aplicáveis" },
+      { codigo: "s_eq_primeiros_socorros", texto: "Kit de primeiros socorros, se previsto pela empresa" },
+      { codigo: "s_eq_materiais", texto: "Materiais e ferramentas devidamente acondicionados", seguranca: true },
+      { codigo: "s_eq_carga", texto: "Carga organizada e sem risco de deslocamento", seguranca: true },
+      { codigo: "s_eq_objetos_soltos", texto: "Veículo sem objetos soltos que comprometam a segurança", seguranca: true },
+    ],
+  },
 ]
 
 export const CATALOGO: Record<TipoInspecao, SecaoCatalogo[]> = { diario: DIARIO, semanal: SEMANAL }
@@ -145,7 +144,24 @@ export const CATALOGO: Record<TipoInspecao, SecaoCatalogo[]> = { diario: DIARIO,
 // as duas ficam gravadas como "OK".
 export const ROTULO_OK: Record<TipoInspecao, string> = { diario: "OK", semanal: "C" }
 
-const TODOS = new Map([...DIARIO, ...SEMANAL].flatMap((s) => s.itens.map((i) => [i.codigo, { ...i, secao: s.titulo }] as const)))
+// Itens que já fizeram parte do diário e foram para o semanal. Ficam aqui só para
+// os checklists diários antigos continuarem mostrando o texto certo no histórico.
+const DIARIO_ANTIGO: SecaoCatalogo[] = [
+  {
+    codigo: "diario_antigo",
+    titulo: "Itens que saíram do diário",
+    itens: [
+      { codigo: "d_estepe", texto: "Estepe em condições de uso" },
+      ...equipamentosDe("d_"),
+    ],
+  },
+]
+
+function equipamentosDe(prefixo: string): ItemCatalogo[] {
+  return (SEMANAL.find((x) => x.codigo === "equipamentos")?.itens ?? []).map((i) => ({ ...i, codigo: i.codigo.replace("s_eq_", prefixo) }))
+}
+
+const TODOS = new Map([...DIARIO, ...SEMANAL, ...DIARIO_ANTIGO].flatMap((s) => s.itens.map((i) => [i.codigo, { ...i, secao: s.titulo }] as const)))
 
 export function itemPorCodigo(codigo: string) {
   return TODOS.get(codigo)

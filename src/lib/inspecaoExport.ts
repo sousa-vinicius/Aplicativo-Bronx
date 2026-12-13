@@ -22,13 +22,13 @@ export function exportInspecoesCSV(lista: Inspecao[], tipo: Inspecao["tipo"], ro
   const itens = CATALOGO[tipo].flatMap((s) => s.itens)
   const ok = ROTULO_OK[tipo]
   const base = tipo === "diario"
-    ? ["Data", "Veículo", "Placa", "Conferente", "KM inicial", "Combustível (%)", "Obra/destino", "Total NC", "NC de segurança", "Liberado", "Avarias", "Manutenção", "Observações"]
-    : ["Semana", "Data", "Veículo", "Placa", "Responsável", "KM atual", "Total NC", "NC de segurança", "Situação", "Pendências", "Aprovação", "Aprovado por", "Comentário", "Observações"]
+    ? ["Data", "Veículo", "Placa", "Conferente", "KM inicial", "Combustível (%)", "Total NC", "NC de segurança", "Liberado", "Avarias", "Manutenção", "Observações"]
+    : ["Semana", "Data", "Veículo", "Placa", "Responsável", "KM atual", "Obra/destino", "Total NC", "NC de segurança", "Situação", "Pendências", "Aprovação", "Aprovado por", "Comentário", "Observações"]
   const cab = [...base, ...itens.map((i) => i.texto), "Descrição dos NC"]
   const linhas = lista.map((x) => {
     const b = tipo === "diario"
-      ? [fmt(x.data), x.vehicle, placaDe(x.vehicle), x.responsavel, String(x.km), x.combustivel === undefined ? "" : String(x.combustivel), x.obraDestino, String(x.totalNc), String(x.ncSeguranca), rotuloLiberacao(x.liberacao), x.avarias, x.manutencao, x.observacoes]
-      : [x.semanaInicio ? rotuloSemana(x.semanaInicio) : "", fmt(x.data), x.vehicle, placaDe(x.vehicle), x.responsavel, String(x.km), String(x.totalNc), String(x.ncSeguranca), rotuloSituacao(x.situacao),
+      ? [fmt(x.data), x.vehicle, placaDe(x.vehicle), x.responsavel, String(x.km), x.combustivel === undefined ? "" : String(x.combustivel), String(x.totalNc), String(x.ncSeguranca), rotuloLiberacao(x.liberacao), x.avarias, x.manutencao, x.observacoes]
+      : [x.semanaInicio ? rotuloSemana(x.semanaInicio) : "", fmt(x.data), x.vehicle, placaDe(x.vehicle), x.responsavel, String(x.km), x.obraDestino, String(x.totalNc), String(x.ncSeguranca), rotuloSituacao(x.situacao),
         x.pendencias.map((p) => `${p.descricao} (${p.prioridade}, ${p.status}${p.responsavel ? ", " + p.responsavel : ""}${p.prazo ? ", prazo " + p.prazo.split("-").reverse().join("/") : ""})`).join(" | "),
         rotuloAprovacao(x.aprovacao), x.aprovadoPor ?? "", x.comentarioAprovacao ?? "", x.observacoes]
     const r = itens.map((i) => { const v = x.itens[i.codigo]?.r; return v === "OK" ? ok : v ?? "" })
