@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react"
-import type { FleetRecord, Condition, Perfil } from "../types"
+import type { FleetRecord, Condition, Perfil, Inspecao } from "../types"
+import { naoConformes } from "../lib/inspecaoApi"
 import { listarPessoasAtivas } from "../lib/usuariosApi"
 import { FUEL_OPTIONS, FLEET } from "../constants"
 import { nowLocal } from "../utils"
@@ -7,6 +8,7 @@ import { BackBtn, Field, ConditionPicker, PhotoCapture, inputCls } from "./ui"
 
 export function SaidaForm({
   activeVehicles,
+  diarioDe,
   perfil,
   podeEscolherCondutor,
   saving,
@@ -14,6 +16,7 @@ export function SaidaForm({
   onBack,
 }: {
   activeVehicles: string[]
+  diarioDe?: (v: string) => Inspecao | undefined
   perfil: Perfil
   podeEscolherCondutor: boolean
   saving: boolean
@@ -83,6 +86,18 @@ export function SaidaForm({
               Todos os veículos da frota estão em campo.
             </p>
           )}
+          {vehicle && (() => {
+            const ck = diarioDe?.(vehicle)
+            if (!ck || ck.liberacao === "sim") return null
+            const ncs = naoConformes(ck)
+            return (
+              <div className={`mt-2 rounded-xl px-4 py-3 text-sm ${ck.liberacao === "nao" ? "bg-red-50 border border-red-200 text-red-700" : "bg-amber-50 border border-amber-200 text-amber-800"}`}>
+                <strong>Atenção:</strong> no checklist de hoje este veículo foi marcado como {ck.liberacao === "nao" ? "NÃO liberado para uso" : "liberado com restrição"} ({ck.responsavel}).
+                {ncs.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs">{ncs.map((n) => <li key={n.codigo}>{n.texto}{n.obs && ` — ${n.obs}`}</li>)}</ul>}
+                {ck.manutencao && <div className="text-xs mt-1">Manutenção: {ck.manutencao}</div>}
+              </div>
+            )
+          })()}
         </Field>
 
         <Field label="Condutor" required>

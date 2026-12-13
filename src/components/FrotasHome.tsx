@@ -1,5 +1,6 @@
-import type { FleetRecord } from "../types"
-import { FLEET } from "../constants"
+import type { FleetRecord, Inspecao } from "../types"
+import { FLEET, placaDe } from "../constants"
+import { naoConformes } from "../lib/inspecaoApi"
 import { fmt } from "../utils"
 import { CondBadge, FuelPip } from "./ui"
 
@@ -9,7 +10,9 @@ export function FrotasHome({
   onDevolucao,
   onHistorico,
   mostrarDevolvidos,
+  diarioDe,
 }: {
+  diarioDe?: (v: string) => Inspecao | undefined
   records: FleetRecord[]
   onSaida: () => void
   onDevolucao: () => void
@@ -81,16 +84,24 @@ export function FrotasHome({
         <div className="space-y-2">
           {FLEET.map((v) => {
             const rec = active.find((r) => r.vehicle === v)
+            const ck = diarioDe?.(v)
+            const placa = placaDe(v)
             return (
               <div
                 key={v}
                 className={`bg-white rounded-xl border px-4 py-3 flex items-center justify-between ${rec ? "border-amber-200" : "border-slate-200"}`}
               >
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-slate-800 truncate">{v}</div>
+                  <div className="text-sm font-semibold text-slate-800 truncate">{v}{placa && <span className="text-slate-400 font-normal"> · {placa}</span>}</div>
                   {rec && (
                     <div className="text-xs text-slate-400 mt-0.5 truncate">
                       {rec.driver} · saída {fmt(rec.departureTime)}
+                    </div>
+                  )}
+                  {ck && ck.liberacao !== "sim" && (
+                    <div className={`text-xs mt-1 font-semibold ${ck.liberacao === "nao" ? "text-red-600" : "text-amber-700"}`}>
+                      ⚠ Checklist de hoje: {ck.liberacao === "nao" ? "NÃO liberado" : "liberado com restrição"}
+                      {naoConformes(ck).length > 0 && <span className="font-normal"> · {naoConformes(ck).map((n) => n.texto).slice(0, 2).join("; ")}</span>}
                     </div>
                   )}
                 </div>
