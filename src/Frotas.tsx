@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react"
+import type { Inspecao } from "./types"
+import { fetchDiariosDesde } from "./lib/inspecaoApi"
 import type { FleetRecord, FrotasView } from "./types"
 import { fetchFrotaRecords, insertFrotaSaida, updateFrotaDevolucao, mensagemErroFrota } from "./lib/frotaApi"
 import { useAuth, permissoes } from "./lib/auth"
@@ -15,6 +17,7 @@ export default function Frotas({ onAbrirHistorico }: { onAbrirHistorico?: () => 
   const [saving, setSaving]     = useState(false)
   const [view, setView]         = useState<FrotasView>("home")
   const [returnId, setReturnId] = useState<string | null>(null)
+  const [diarios, setDiarios]   = useState<Inspecao[]>([])
   const { perfil, sair } = useAuth()
   const pode = permissoes(perfil?.nivel)
 
@@ -34,8 +37,14 @@ export default function Frotas({ onAbrirHistorico }: { onAbrirHistorico?: () => 
       .then((data) => { if (active) { setRecords(data); setError(null) } })
       .catch((err) => { if (active) setError(mensagemErroFrota(err, "Erro ao carregar dados")) })
       .finally(() => { if (active) setLoading(false) })
+    // Checklists diários de hoje, para avisar quando um veículo não foi liberado.
+    const inicioDoDia = new Date(); inicioDoDia.setHours(0, 0, 0, 0)
+    fetchDiariosDesde(inicioDoDia.toISOString()).then((d) => { if (active) setDiarios(d) }).catch(() => {})
     return () => { active = false }
   }, [])
+
+  // Último checklist diário de hoje de cada veículo.
+  const diarioDe = (v: string) => diarios.find((d) => d.vehicle === v)
 
   const activeVehicles = records.filter((r) => r.status === "ativo").map((r) => r.vehicle)
 
@@ -118,11 +127,13 @@ export default function Frotas({ onAbrirHistorico }: { onAbrirHistorico?: () => 
               onDevolucao={() => setView("devolucao-select")}
               onHistorico={onAbrirHistorico}
               mostrarDevolvidos={pode.verHistorico}
+              diarioDe={diarioDe}
             />
           )}
           {view === "saida" && (
             <SaidaForm
               activeVehicles={activeVehicles}
+              diarioDe={diarioDe}
               perfil={perfil!}
               podeEscolherCondutor={pode.saidaPorOutro}
               saving={saving}

@@ -44,7 +44,7 @@ const CARTOES: Cartao[] = [
     id: "checklist",
     label: "Checklist",
     sublabel: "Verificação Diária",
-    description: "Conferir todo dia pintura, pneus, limpeza, quilometragem, combustível, porta-malas e avarias, com fotos.",
+    description: "Checklist diário de inspeção e checklist semanal de controle e conservação dos veículos, com fotos e aprovação.",
     accent: "emerald",
     tag: "CONFERÊNCIA",
   },
